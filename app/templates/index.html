@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NLP-SQL Converter</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>NLP &rarr; SQL</h1>
+            <p class="subtitle">Ask questions in plain English, get data from PostgreSQL</p>
+        </header>
+
+        <div id="health-banner" class="health-banner hidden"></div>
+
+        <div class="query-section">
+            <div class="input-group">
+                <input
+                    type="text"
+                    id="question-input"
+                    placeholder="e.g. Show me all payment details for Alice Johnson"
+                    autocomplete="off"
+                />
+                <button id="ask-btn" onclick="submitQuestion()">Ask</button>
+            </div>
+            <div class="suggestions">
+                <span class="label">Try:</span>
+                <button class="chip" onclick="fillQuestion(this)">Show all payment details</button>
+                <button class="chip" onclick="fillQuestion(this)">Who are the top 5 customers by total spending?</button>
+                <button class="chip" onclick="fillQuestion(this)">What products were ordered by Bob Smith?</button>
+                <button class="chip" onclick="fillQuestion(this)">Monthly revenue breakdown</button>
+            </div>
+        </div>
+
+        <div id="loading" class="loading hidden">
+            <div class="spinner"></div>
+            <span>Generating query&hellip;</span>
+        </div>
+
+        <div id="error" class="error-box hidden"></div>
+
+        <div id="result" class="result-section hidden">
+            <div class="sql-block">
+                <div class="sql-header">
+                    <span>Generated SQL</span>
+                    <button class="copy-btn" onclick="copySQL()">Copy</button>
+                </div>
+                <pre id="sql-output"></pre>
+            </div>
+
+            <div class="table-info">
+                <span id="row-count"></span>
+            </div>
+
+            <div class="table-wrapper">
+                <table id="result-table">
+                    <thead id="table-head"></thead>
+                    <tbody id="table-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <footer>
+            <p>Hackathon Project &mdash; Read-only queries on PostgreSQL via AI</p>
+        </footer>
+    </div>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>

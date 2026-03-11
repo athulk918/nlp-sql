@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nlpsql-postgres
+    environment:
+      POSTGRES_USER: nlpsql
+      POSTGRES_PASSWORD: nlpsql123
+      POSTGRES_DB: nlpsql_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql/seed.sql:/docker-entrypoint-initdb.d/01-seed.sql
+
+volumes:
+  pgdata:
