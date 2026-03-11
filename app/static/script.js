@@ -9,39 +9,35 @@ const tableBody = document.getElementById("table-body");
 const rowCount = document.getElementById("row-count");
 const healthBanner = document.getElementById("health-banner");
 
-// Submit on Enter
 input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") submitQuestion();
 });
 
-// Fill from suggestion chip
 function fillQuestion(el) {
     input.value = el.textContent;
     submitQuestion();
 }
 
-// Copy SQL to clipboard
 function copySQL() {
     navigator.clipboard.writeText(sqlOutput.textContent);
 }
 
-// Health check on load
 async function checkHealth() {
     try {
         const res = await fetch("/api/health");
         const data = await res.json();
 
         const issues = [];
-        if (data.database !== "ok") issues.push("Database is not connected");
-        if (data.ai_model !== "ok") issues.push("ANTHROPIC_API_KEY is not set");
+        if (data.database !== "connected") issues.push("Database: " + data.database);
+        if (data.ai_model !== "configured") issues.push("API Key: not set");
 
         if (issues.length > 0) {
             healthBanner.textContent = issues.join(" | ");
-            healthBanner.className = "health-banner " + (data.database !== "ok" ? "err" : "warn");
+            healthBanner.className = "health-banner err";
             healthBanner.classList.remove("hidden");
         }
     } catch {
-        // Silently ignore health check failures
+        // server not ready yet
     }
 }
 
@@ -49,7 +45,6 @@ async function submitQuestion() {
     const question = input.value.trim();
     if (!question) return;
 
-    // Reset UI
     errorBox.classList.add("hidden");
     resultSection.classList.add("hidden");
     loading.classList.remove("hidden");
@@ -73,15 +68,12 @@ async function submitQuestion() {
             return;
         }
 
-        // Show SQL
         sqlOutput.textContent = data.sql;
 
-        // Build table header
         tableHead.innerHTML = "<tr>" +
             data.columns.map(col => `<th>${escapeHtml(col)}</th>`).join("") +
             "</tr>";
 
-        // Build table body
         tableBody.innerHTML = data.rows.map(row =>
             "<tr>" +
             data.columns.map(col => `<td>${formatValue(row[col])}</td>`).join("") +
@@ -116,5 +108,4 @@ function formatValue(val) {
     return escapeHtml(String(val));
 }
 
-// Run health check on page load
 checkHealth();

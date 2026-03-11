@@ -16,7 +16,6 @@ app = FastAPI(title="NLP-SQL Converter", version="1.0.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
-# Cache schema info so we don't fetch it on every request
 _schema_cache = None
 
 
@@ -51,7 +50,7 @@ async def query(request: Request):
 
     if not ANTHROPIC_API_KEY:
         return JSONResponse(
-            {"error": "ANTHROPIC_API_KEY is not configured. Add it to your .env file."},
+            {"error": "ANTHROPIC_API_KEY is not configured."},
             status_code=500,
         )
 
@@ -59,7 +58,7 @@ async def query(request: Request):
         schema = get_schema()
     except Exception as e:
         return JSONResponse(
-            {"error": f"Database connection failed: {str(e)}. Is PostgreSQL running?"},
+            {"error": f"Database connection failed: {str(e)}"},
             status_code=500,
         )
 
@@ -87,7 +86,6 @@ async def query(request: Request):
             status_code=500,
         )
 
-    # Serialize with custom encoder to handle Decimal/datetime
     response_data = {
         "question": question,
         "sql": sql,
@@ -101,25 +99,16 @@ async def query(request: Request):
     )
 
 
-@app.get("/api/schema")
-async def schema():
-    try:
-        info = get_schema()
-        return JSONResponse({"schema": info})
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
-
-
 @app.get("/api/health")
 async def health():
     status = {"api": "ok", "database": "unknown", "ai_model": "unknown"}
 
     try:
         get_schema()
-        status["database"] = "ok"
-    except Exception:
-        status["database"] = "error"
+        status["database"] = "connected"
+    except Exception as e:
+        status["database"] = f"error: {str(e)}"
 
-    status["ai_model"] = "ok" if ANTHROPIC_API_KEY else "no_api_key"
+    status["ai_model"] = "configured" if ANTHROPIC_API_KEY else "missing_key"
 
     return JSONResponse(status)

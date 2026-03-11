@@ -7,4 +7,4 @@ venv/
 dist/
 build/
 .pytest_cache/
-node_modules/
+nlpsql.db

@@ -1,136 +1,149 @@
 # NLP-SQL Converter
 
-Ask questions in plain English and get data from PostgreSQL. Uses Claude AI to convert natural language into read-only SQL queries, then displays results in a clean tabular format.
+Ask questions in plain English, get data from PostgreSQL. Uses Claude AI to convert natural language into read-only SQL queries, displays results in a tabular format.
 
-Built as a hackathon project.
-
-## Architecture
+## How It Works
 
 ```
-User Question (English)
-       |
-       v
-  Claude AI Model  ──>  Generates SELECT query
-       |
-       v
-  PostgreSQL (Azure / Local)
-       |
-       v
-  Tabular Results in Browser
+ You type: "Show payment details for Alice Johnson"
+                        |
+                        v
+              +-------------------+
+              |   FastAPI Server  |   (app/main.py)
+              +-------------------+
+                        |
+           1. Reads DB schema from PostgreSQL
+                        |
+                        v
+              +-------------------+
+              |   Claude AI API   |   (app/nlp_to_sql.py)
+              +-------------------+
+              |  Sends:           |
+              |  - your question  |
+              |  - DB schema      |
+              |  Returns:         |
+              |  - SQL query      |
+              +-------------------+
+                        |
+           2. Executes the SQL (SELECT only)
+                        |
+                        v
+              +-------------------+
+              |   PostgreSQL      |   (Azure-hosted)
+              +-------------------+
+                        |
+           3. Returns rows to browser
+                        |
+                        v
+              +-------------------+
+              |   Browser UI      |   (app/static + app/templates)
+              +-------------------+
+              |  Shows results    |
+              |  in a table       |
+              +-------------------+
 ```
 
-**Stack:** Python, FastAPI, Anthropic Claude API, PostgreSQL, Vanilla JS
+## What You Need
 
-## Quick Start (Local Development)
+1. **Docker** installed on your machine
+2. **Anthropic API Key** from https://console.anthropic.com/
+3. **PostgreSQL server** (Azure or any accessible PG server) with data in it
 
-### Prerequisites
-
-- Python 3.10+
-- Docker Desktop (for local PostgreSQL)
-- Anthropic API key
-
-### 1. Clone & Install
+## Run It (Single Command)
 
 ```bash
-cd nlp-sql
-python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+docker build -t nlp-sql .
+
+docker run -p 8000:8000 \
+  -e ANTHROPIC_API_KEY="sk-ant-xxxxx" \
+  -e PG_HOST="your-server.postgres.database.azure.com" \
+  -e PG_PORT="5432" \
+  -e PG_DATABASE="your_db_name" \
+  -e PG_USER="your_username" \
+  -e PG_PASSWORD="your_password" \
+  nlp-sql
 ```
 
-### 2. Configure Environment
+Open http://localhost:8000 — done.
+
+## Seed Data (Optional)
+
+If your database is empty, connect with psql and run:
 
 ```bash
-cp .env.example .env
-# Edit .env and add your ANTHROPIC_API_KEY
+psql "postgresql://user:pass@host:5432/dbname" -f sql/seed.sql
 ```
 
-### 3. Start PostgreSQL (Docker)
+This creates demo tables: customers, products, orders, order_items, payments.
 
-```bash
-docker compose up -d
-```
-
-This starts PostgreSQL on port 5432 and seeds it with demo data (customers, orders, products, payments).
-
-### 4. Run the App
-
-```bash
-python run.py
-```
-
-Open http://localhost:8000
-
-### 5. Try These Queries
-
-- "Show all payment details"
-- "Who are the top 5 customers by total spending?"
-- "What products were ordered by Bob Smith?"
-- "Monthly revenue breakdown"
-- "Show pending orders with customer names"
-- "Which payment method is most popular?"
-
-## Azure PostgreSQL Setup
-
-### Step 1: Create Azure Database for PostgreSQL
-
-1. Go to [Azure Portal](https://portal.azure.com)
-2. Create a resource > "Azure Database for PostgreSQL Flexible Server"
-3. Configure:
-   - **Server name:** choose a unique name (e.g., `nlpsql-server`)
-   - **Region:** pick one close to you
-   - **PostgreSQL version:** 16
-   - **Compute:** Burstable B1ms (cheapest, fine for demo)
-   - **Storage:** 32 GB
-   - **Authentication:** PostgreSQL authentication
-   - **Admin username:** `nlpsqladmin`
-   - **Password:** choose a strong password
-4. Networking: Allow public access + add your client IP
-5. Review + Create
-
-### Step 2: Connect & Seed Data
-
-```bash
-# Install psql if you don't have it
-# Connect to Azure PostgreSQL
-psql "postgresql://nlpsqladmin:<password>@<server-name>.postgres.database.azure.com:5432/postgres?sslmode=require"
-
-# Create database
-CREATE DATABASE nlpsql_db;
-\c nlpsql_db
-
-# Run seed script
-\i sql/seed.sql
-```
-
-### Step 3: Update .env
+## Every File Explained
 
 ```
-DATABASE_URL=postgresql://nlpsqladmin:<password>@<server-name>.postgres.database.azure.com:5432/nlpsql_db?sslmode=require
+nlp-sql/
+├── Dockerfile              # Builds the container image
+├── requirements.txt        # Python packages to install
+├── run.py                  # Entry point — starts the web server
+├── app/
+│   ├── __init__.py         # Makes app/ a Python package (empty)
+│   ├── config.py           # Reads environment variables
+│   ├── database.py         # Connects to PostgreSQL, runs queries
+│   ├── nlp_to_sql.py       # Sends question to Claude AI, gets SQL back
+│   ├── main.py             # FastAPI routes (glues everything together)
+│   ├── static/
+│   │   ├── style.css       # Dark-themed UI styling
+│   │   └── script.js       # Frontend logic (send question, show table)
+│   └── templates/
+│       └── index.html      # The single HTML page
+└── sql/
+    └── seed.sql            # Demo data (run manually if DB is empty)
 ```
 
-## Getting an Anthropic API Key
+### File-by-File Breakdown
 
-1. Go to [console.anthropic.com](https://console.anthropic.com/)
-2. Sign up / Sign in
-3. Go to **API Keys** in the sidebar
-4. Click **Create Key**
-5. Copy the key and paste it into your `.env` file as `ANTHROPIC_API_KEY`
+**`Dockerfile`** — Uses python:3.12-slim, installs dependencies, copies code, runs the server on port 8000.
 
-New accounts get $5 in free credits.
+**`requirements.txt`** — 5 packages:
+- `fastapi` — web framework (handles HTTP requests)
+- `uvicorn` — ASGI server (actually runs FastAPI)
+- `psycopg2-binary` — PostgreSQL driver (talks to the database)
+- `anthropic` — Claude AI SDK (sends questions, gets SQL)
+- `jinja2` — template engine (renders the HTML page)
 
-## Database Schema
+**`run.py`** — 3 lines. Imports uvicorn and starts the FastAPI app on port 8000.
 
-| Table | Description |
-|-------|-------------|
-| `customers` | Customer profiles (name, email, city) |
-| `products` | Product catalog (name, category, price, stock) |
-| `orders` | Orders with status and amounts |
-| `order_items` | Line items linking orders to products |
-| `payments` | Payment records with method and status |
+**`app/config.py`** — Reads these environment variables:
+- `ANTHROPIC_API_KEY` — your Claude API key
+- `PG_HOST`, `PG_PORT`, `PG_DATABASE`, `PG_USER`, `PG_PASSWORD` — database connection
+
+**`app/database.py`** — Two functions:
+- `get_schema_info()` — queries `information_schema.columns` to get all table/column names and types. This schema text is sent to Claude so it knows what tables exist.
+- `execute_readonly_query(sql)` — runs the SQL Claude generated. Safety checks: only allows SELECT, blocks INSERT/DELETE/DROP etc, 10-second timeout.
+
+**`app/nlp_to_sql.py`** — The core logic. Sends a prompt to Claude containing:
+- A system instruction: "you are a SQL generator, only return SELECT queries"
+- The database schema (from `get_schema_info()`)
+- The user's question
+Claude returns raw SQL which gets executed against PostgreSQL.
+
+**`app/main.py`** — FastAPI routes:
+- `GET /` — serves the HTML page
+- `POST /api/query` — receives `{"question": "..."}`, calls nlp_to_sql, runs the SQL, returns JSON with columns + rows
+- `GET /api/health` — checks if DB and API key are working
+
+**`app/static/style.css`** — Dark theme styling for the UI.
+
+**`app/static/script.js`** — Frontend JavaScript:
+- Takes input from the text box
+- POSTs to `/api/query`
+- Renders the SQL in a code block
+- Renders the results as an HTML table
+
+**`app/templates/index.html`** — Single page with an input box, suggestion chips, and result area.
+
+**`sql/seed.sql`** — Creates 5 tables (customers, products, orders, order_items, payments) with sample data. Only needed if your DB is empty.
 
 ## Safety
 
-- Only `SELECT` queries are allowed (enforced at code level)
-- Query timeout set to 10 seconds
-- Forbidden keywords (INSERT, UPDATE, DELETE, DROP, etc.) are blocked
+- Only `SELECT` queries are allowed (enforced in code)
+- Dangerous keywords (INSERT, DELETE, DROP, etc.) are blocked
+- 10-second query timeout prevents runaway queries
